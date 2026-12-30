@@ -17,8 +17,8 @@ import { vocabReviewGenerate } from "./vocab-review";
  *   const messages = buildPrompt("plot-bible.generate", input);
  *   await generatePromptResponse(messages);
  *
- * Every entry is marked revisit: true until you tune the prompt text.
- * Search for "TODO: revisit prompt" to find all prompt bodies.
+ * Untuned entries stay marked revisit: true.
+ * Search for "TODO: revisit prompt" to find prompt bodies that still need work.
  */
 const ENTRIES: { [K in PromptId]: PromptRegistryEntry<PromptInputMap[K]> } = {
   "plot-bible.generate": plotBibleGenerate,

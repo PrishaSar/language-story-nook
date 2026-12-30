@@ -2,6 +2,7 @@ import { generateFromPrompt, parseAIJson } from "@/lib/ai";
 import { assertAiConfigured } from "@/lib/ai/assert-configured";
 import { initLivingContext, savePlotBible, updateLivingContext } from "@/lib/db";
 import type { PlotBeat, PlotBible, Story, UserLanguage } from "@/lib/types";
+import { validatePlotBible } from "./plot-beats";
 
 type PlotBibleAIResponse = {
   chapterCount?: number;
@@ -15,6 +16,7 @@ type PlotBibleAIResponse = {
 };
 
 const VALID_ARCS = new Set<PlotBeat["arc"]>(["main", "subplot1", "subplot2"]);
+const MAX_PLOT_ATTEMPTS = 3;
 
 function normalizeBeat(
   raw: NonNullable<PlotBibleAIResponse["beats"]>[number],
@@ -54,22 +56,6 @@ function normalizePlotBible(
 
   const clamped = beats.filter((b) => b.chapter >= 1 && b.chapter <= chapterCount);
 
-  if (clamped.length === 0) {
-    return {
-      chapterCount,
-      beats: Array.from({ length: chapterCount }, (_, i) => ({
-        id: `main-${i + 1}`,
-        chapter: i + 1,
-        goal:
-          i === 0
-            ? "Introduce the protagonist and the world."
-            : `Advance the main story in chapter ${i + 1}.`,
-        arc: "main" as const,
-        twist: i === 2,
-      })),
-    };
-  }
-
   const seenIds = new Set<string>();
   const deduped = clamped.map((beat) => {
     let id = beat.id;
@@ -82,6 +68,54 @@ function normalizePlotBible(
   });
 
   return { chapterCount, beats: deduped };
+}
+
+async function generateValidPlotBible(input: {
+  story: Story;
+  language: UserLanguage;
+  interests: string[];
+  preferredGenres: string[];
+  preferredMedia: string[];
+  preferredWorld: string | null;
+}): Promise<Omit<PlotBible, "id" | "storyId" | "generatedAt">> {
+  let lastProblem = "The model did not return a usable plot.";
+
+  for (let attempt = 1; attempt <= MAX_PLOT_ATTEMPTS; attempt += 1) {
+    try {
+      const result = await generateFromPrompt("plot-bible.generate", {
+        languageName: input.language.languageName,
+        level: input.language.level,
+        interests: input.interests,
+        preferredGenres: input.preferredGenres,
+        preferredMedia: input.preferredMedia,
+        preferredWorld: input.preferredWorld,
+        scenario: input.story.scenario === "fantasy" ? "fantasy" : "real life",
+        worldDescription: input.story.worldDescription,
+      });
+
+      const parsed = parseAIJson<PlotBibleAIResponse>(result.text);
+      const bibleData = normalizePlotBible(parsed);
+      const problems = validatePlotBible(bibleData);
+
+      if (problems.length === 0) {
+        return bibleData;
+      }
+
+      lastProblem = problems.join(" ");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err ?? "");
+      const isBadPlot =
+        /JSON|Unexpected token|parse|invalid JSON/i.test(message);
+      if (!isBadPlot) {
+        throw err;
+      }
+      lastProblem = message;
+    }
+  }
+
+  throw new Error(
+    `Could not generate a valid plot after ${MAX_PLOT_ATTEMPTS} tries. ${lastProblem}`,
+  );
 }
 
 /**
@@ -98,19 +132,7 @@ export async function generateAndSavePlotBible(input: {
 }): Promise<PlotBible> {
   assertAiConfigured();
 
-  const result = await generateFromPrompt("plot-bible.generate", {
-    languageName: input.language.languageName,
-    level: input.language.level,
-    interests: input.interests,
-    preferredGenres: input.preferredGenres,
-    preferredMedia: input.preferredMedia,
-    preferredWorld: input.preferredWorld,
-    scenario: input.story.scenario === "fantasy" ? "fantasy" : "real life",
-    worldDescription: input.story.worldDescription,
-  });
-
-  const parsed = parseAIJson<PlotBibleAIResponse>(result.text);
-  const bibleData = normalizePlotBible(parsed);
+  const bibleData = await generateValidPlotBible(input);
   const saved = await savePlotBible(input.story.id, bibleData);
 
   await initLivingContext(input.story.id);

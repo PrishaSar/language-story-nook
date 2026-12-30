@@ -14,8 +14,8 @@ export type PromptMeta = {
   /** Which implementation phase first uses this prompt. */
   phase: string;
   status: PromptStatus;
-  /** All prompts start as placeholders — flip to false once tuned. */
-  revisit: true;
+  /** True until the prompt text has been tuned. */
+  revisit: boolean;
 };
 
 export type PromptMessages = {

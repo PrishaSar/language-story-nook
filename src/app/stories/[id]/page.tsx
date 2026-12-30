@@ -6,6 +6,7 @@ import { chapterFocusLabel, focusPatterns } from "@/lib/grammar/ladder";
 import { statusLabel } from "@/lib/library/spine-utils";
 import { ChapterNavButtons } from "./chapter-nav-buttons";
 import { GrammarConfirm } from "./grammar-confirm";
+import { PlotChangeForm } from "./plot-change-form";
 import { HoverWords, ReadAloudButton } from "./story-reader";
 import { StartStoryButton } from "./start-story-button";
 // Saved for later: after-chapter recap + translation quiz.
@@ -225,6 +226,10 @@ export default async function StoryPage({
             />
           )}
         </section>
+
+        {bible && (story.status === "active" || story.status === "completed") && (
+          <PlotChangeForm />
+        )}
       </div>
     </main>
   );

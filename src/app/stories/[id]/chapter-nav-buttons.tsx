@@ -20,27 +20,42 @@ export function ChapterNavButtons({
   async function handleBack() {
     setLoading("back");
     setError(null);
-    const result = await turnBackPageAction(storyId);
-    if (result?.error) {
-      setError(result.error);
+    try {
+      const result = await turnBackPageAction(storyId);
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      router.refresh();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not turn back the page.";
+      setError(message);
+    } finally {
       setLoading(null);
-      return;
     }
-    router.refresh();
-    setLoading(null);
   }
 
   async function handleForward() {
     setLoading("forward");
     setError(null);
-    const result = await turnPageAction(storyId);
-    if (result?.error) {
-      setError(result.error);
+    try {
+      const result = await turnPageAction(storyId);
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      router.refresh();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not write the next chapter. Please try again.";
+      setError(
+        /fetch|network|Failed to fetch|timeout|aborted/i.test(message)
+          ? "The request to Gemini timed out or dropped. Wait a moment and try again."
+          : message,
+      );
+    } finally {
       setLoading(null);
-      return;
     }
-    router.refresh();
-    setLoading(null);
   }
 
   const busy = loading !== null;

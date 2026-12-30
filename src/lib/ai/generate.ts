@@ -32,6 +32,7 @@ export async function generatePromptResponse(
     model,
     system: input.system,
     prompt: input.user,
+    abortSignal: AbortSignal.timeout(90_000),
   });
 
   return { text, provider, model: modelId, promptId };

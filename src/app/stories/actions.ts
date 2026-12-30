@@ -158,10 +158,10 @@ export async function generateChapterOneAction(storyId: string) {
 function formatAiError(err: unknown, fallback: string): string {
   const raw = err instanceof Error ? err.message : String(err ?? "");
   if (/JSON|Unexpected token|parse/i.test(raw)) {
-    return `${fallback} The local model returned invalid JSON — try again, or use a stronger model.`;
+    return `${fallback} Gemini returned text that was not valid JSON. Try again.`;
   }
-  if (/fetch failed|ECONNREFUSED|timeout|Timed out|AbortError/i.test(raw)) {
-    return `${fallback} Ollama looks unreachable or overloaded — confirm \`ollama serve\` is running and try again.`;
+  if (/fetch failed|ECONNREFUSED|ECONNRESET|ETIMEDOUT|timeout|Timed out|AbortError|Cannot connect|aborted/i.test(raw)) {
+    return `${fallback} Could not reach Gemini, or Gemini took too long to answer. Check the network and try again.`;
   }
   return raw || fallback;
 }

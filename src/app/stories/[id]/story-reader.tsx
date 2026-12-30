@@ -63,6 +63,7 @@ export function HoverWords({
   className?: string;
 }) {
   const cache = useRef(new Map<string, string>());
+  const hoverId = useRef(0);
   const [tip, setTip] = useState<{
     word: string;
     text: string;
@@ -70,7 +71,13 @@ export function HoverWords({
     y: number;
   } | null>(null);
 
+  function hideTip() {
+    hoverId.current += 1;
+    setTip(null);
+  }
+
   async function lookup(word: string, x: number, y: number) {
+    const id = ++hoverId.current;
     const key = word.toLowerCase();
     const cached = cache.current.get(key);
     if (cached) {
@@ -84,14 +91,16 @@ export function HoverWords({
       const data = (await res.json()) as { translation?: string; error?: string };
       const meaning = res.ok && data.translation ? data.translation : "No translation";
       cache.current.set(key, meaning);
+      if (hoverId.current !== id) return;
       setTip({ word, text: meaning, x, y });
     } catch {
+      if (hoverId.current !== id) return;
       setTip({ word, text: "Lookup failed", x, y });
     }
   }
 
   return (
-    <p className={className} onMouseLeave={() => setTip(null)}>
+    <p className={className}>
       {tokenize(text).map((token, index) =>
         token.word ? (
           <span
@@ -101,6 +110,7 @@ export function HoverWords({
               const rect = event.currentTarget.getBoundingClientRect();
               void lookup(token.value, rect.left, rect.bottom + 6);
             }}
+            onMouseLeave={hideTip}
           >
             {token.value}
           </span>
@@ -110,8 +120,13 @@ export function HoverWords({
       )}
       {tip && (
         <span
-          className="pointer-events-none fixed z-20 max-w-xs rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs text-ink shadow-sm"
-          style={{ left: tip.x, top: tip.y }}
+          className="pointer-events-none fixed z-50 max-w-xs rounded-md border border-[var(--parchment-deep)] px-2.5 py-1.5 text-sm text-ink shadow-md"
+          style={{
+            left: tip.x,
+            top: tip.y,
+            backgroundColor: "#faf6ee",
+            color: "#3d3428",
+          }}
         >
           <span className="font-medium">{tip.word}</span>
           {" — "}
